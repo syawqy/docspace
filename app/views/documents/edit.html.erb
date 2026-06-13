@@ -1,0 +1,354 @@
+<div class="max-w-6xl mx-auto">
+ 
+  <div class="bg-white rounded-lg shadow-md">
+    <div class="border-b px-6 py-4 flex justify-between items-center">
+      <div class="flex items-center space-x-4">
+        <a href="<%= document_path(@document) %>" id="back-btn" class="text-gray-600 hover:text-gray-900">← Back</a>
+        <h1 class="text-xl font-bold text-gray-900">
+          <input type="text" 
+                 id="document-title"
+                 value="<%= @document.title %>"
+                 class="text-xl font-bold border-0 focus:ring-0 focus:outline-none"
+                 placeholder="Untitled Document">
+        </h1>
+      </div>
+      
+      <div class="flex items-center space-x-4">
+        <div id="save-status" class="text-sm text-gray-500">Saved</div>
+        <button id="save-btn" class="bg-blue-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-blue-700">
+          💾 Save
+        </button>
+        <button id="share-btn" class="bg-green-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-green-700">
+          🔗 Share
+        </button>
+      </div>
+    </div>
+    
+    <div class="p-6">
+      <div class="border rounded-lg relative">
+        <div class="bg-gray-50 border-b px-4 py-2 flex items-center space-x-2">
+          <button class="p-1 hover:bg-gray-200 rounded" id="btn-bold" title="Bold (Ctrl+B)">
+            <strong>B</strong>
+          </button>
+          <button class="p-1 hover:bg-gray-200 rounded" id="btn-italic" title="Italic (Ctrl+I)">
+            <em>I</em>
+          </button>
+          <button class="p-1 hover:bg-gray-200 rounded" id="btn-underline" title="Underline (Ctrl+U)">
+            <u>U</u>
+          </button>
+          <div class="border-l h-4 mx-2"></div>
+          <button class="p-1 hover:bg-gray-200 rounded" id="btn-heading" title="Heading">
+            H2
+          </button>
+          <button class="p-1 hover:bg-gray-200 rounded" id="btn-list" title="List">
+            •≡
+          </button>
+        </div>
+        
+        <div id="editor" 
+             contenteditable="true"
+             class="min-h-[500px] p-6 focus:outline-none prose max-w-none">
+          <%= @document.body&.html_safe %>
+        </div>
+      </div>
+      
+      <!-- Image Upload Section -->
+      <div class="mt-4">
+        <h3 class="text-sm font-medium text-gray-700 mb-2">Attached Images</h3>
+        <div class="flex flex-wrap gap-4">
+          <% @document.images.each do |image| %>
+            <div class="relative group inline-block">
+              <%= image_tag image, class: "w-32 h-32 object-cover rounded" %>
+            </div>
+          <% end %>
+        </div>
+        
+        <%= form_with model: @document, local: true, class: "mt-4" do |f| %>
+          <div class="flex items-center space-x-4">
+            <%= f.file_field :images, multiple: true, accept: "image/*", class: "text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" %>
+            <%= f.submit "Upload Images", class: "bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Share Modal -->
+  <div id="share-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-6 w-full max-w-md">
+      <h2 class="text-xl font-bold mb-4">Share Document</h2>
+      
+      <div class="mb-4">
+        <label class="flex items-center space-x-3">
+          <input type="checkbox" id="share-toggle" class="form-checkbox h-5 w-5 text-blue-600" 
+                 <%= @document.share_enabled? ? "checked" : "" %>>
+          <span>Enable public sharing</span>
+        </label>
+      </div>
+      
+      <div id="share-link-container" class="mb-4 <%= @document.share_enabled? ? '' : 'hidden' %>">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Share Link</label>
+        <div class="flex">
+          <input type="text" id="share-link" value="<%= @document.share_url || '' %>" 
+                 class="flex-1 border rounded-l-md px-3 py-2 text-sm bg-gray-50" readonly>
+          <button id="copy-link" class="bg-blue-600 text-white px-4 py-2 rounded-r-md text-sm hover:bg-blue-700">
+            Copy
+          </button>
+        </div>
+      </div>
+      
+      <div class="flex justify-end">
+        <button id="close-modal" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm hover:bg-gray-300">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Comments Panel -->
+  <div id="comments-panel" class="mt-4 bg-white rounded-lg shadow-md p-6 hidden">
+    <h2 class="text-lg font-bold mb-4">Comments</h2>
+    <div id="comments-list" class="space-y-4"></div>
+    <div class="mt-4">
+      <textarea id="comment-input" class="w-full border rounded p-2" rows="2" placeholder="Add a comment..."></textarea>
+      <button id="add-comment" class="mt-2 bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700">
+        Add Comment
+      </button>
+    </div>
+  </div>
+</div>
+
+<%= javascript_tag do %>
+document.addEventListener("DOMContentLoaded", function() {
+  var editor = document.getElementById("editor");
+  var saveBtn = document.getElementById("save-btn");
+  var shareBtn = document.getElementById("share-btn");
+  var backBtn = document.getElementById("back-btn");
+  var saveStatus = document.getElementById("save-status");
+  var documentTitle = document.getElementById("document-title");
+  
+  var shareModal = document.getElementById("share-modal");
+  var closeModal = document.getElementById("close-modal");
+  var shareToggle = document.getElementById("share-toggle");
+  var shareLinkContainer = document.getElementById("share-link-container");
+  var shareLink = document.getElementById("share-link");
+  var copyLink = document.getElementById("copy-link");
+  
+  var documentId = "<%= @document.id %>";
+  var csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+  var saveTimeout = null;
+  var isDirty = false;
+
+  // === SAVE FUNCTIONALITY ===
+  function saveDocument(callback) {
+    saveStatus.textContent = "Saving...";
+    saveStatus.className = "text-sm text-yellow-600";
+    saveBtn.disabled = true;
+    saveBtn.style.opacity = "0.6";
+    
+    fetch("/documents/" + documentId, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "X-CSRF-Token": csrfToken
+      },
+      body: JSON.stringify({
+        document: {
+          title: documentTitle.value,
+          body: editor.innerHTML
+        }
+      })
+    })
+    .then(function(response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    })
+    .then(function(data) {
+      if (data.status === "ok") {
+        saveStatus.textContent = "Saved ✓";
+        saveStatus.className = "text-sm text-green-600";
+        isDirty = false;
+      } else {
+        saveStatus.textContent = "Save failed";
+        saveStatus.className = "text-sm text-red-600";
+      }
+      saveBtn.disabled = false;
+      saveBtn.style.opacity = "1";
+      if (callback) callback();
+    })
+    .catch(function(error) {
+      console.error("Save failed:", error);
+      saveStatus.textContent = "Save failed";
+      saveStatus.className = "text-sm text-red-600";
+      saveBtn.disabled = false;
+      saveBtn.style.opacity = "1";
+      if (callback) callback();
+    });
+  }
+
+  // Auto-save on content change (debounced)
+  function onContentChange() {
+    isDirty = true;
+    saveStatus.textContent = "Unsaved changes";
+    saveStatus.className = "text-sm text-yellow-600";
+    
+    clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(function() {
+      saveDocument();
+    }, 2000);
+  }
+
+  editor.addEventListener("input", onContentChange);
+  documentTitle.addEventListener("input", onContentChange);
+
+  // Save button click
+  saveBtn.addEventListener("click", function() {
+    clearTimeout(saveTimeout);
+    saveDocument();
+  });
+
+  // Back button - save first then navigate
+  backBtn.addEventListener("click", function(e) {
+    e.preventDefault();
+    var backUrl = backBtn.getAttribute("href");
+    if (isDirty) {
+      clearTimeout(saveTimeout);
+      saveDocument(function() {
+        window.location.href = backUrl;
+      });
+    } else {
+      window.location.href = backUrl;
+    }
+  });
+
+  // Keyboard shortcut: Ctrl+S to save
+  document.addEventListener("keydown", function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      e.preventDefault();
+      clearTimeout(saveTimeout);
+      saveDocument();
+    }
+  });
+
+  // === SHARE FUNCTIONALITY ===
+  shareBtn.addEventListener("click", function() {
+    shareModal.classList.remove("hidden");
+  });
+
+  closeModal.addEventListener("click", function() {
+    shareModal.classList.add("hidden");
+  });
+
+  shareModal.addEventListener("click", function(e) {
+    if (e.target === shareModal) {
+      shareModal.classList.add("hidden");
+    }
+  });
+
+  shareToggle.addEventListener("change", function() {
+    fetch("/documents/" + documentId + "/toggle_share", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "X-CSRF-Token": csrfToken
+      }
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(data) {
+      if (data.share_enabled) {
+        shareLinkContainer.classList.remove("hidden");
+        shareLink.value = data.share_url;
+      } else {
+        shareLinkContainer.classList.add("hidden");
+      }
+    });
+  });
+
+  copyLink.addEventListener("click", function() {
+    shareLink.select();
+    document.execCommand("copy");
+    copyLink.textContent = "Copied!";
+    setTimeout(function() {
+      copyLink.textContent = "Copy";
+    }, 2000);
+  });
+
+  // === FORMATTING BUTTONS ===
+  document.getElementById("btn-bold").addEventListener("click", function() {
+    document.execCommand("bold");
+    editor.focus();
+  });
+
+  document.getElementById("btn-italic").addEventListener("click", function() {
+    document.execCommand("italic");
+    editor.focus();
+  });
+
+  document.getElementById("btn-underline").addEventListener("click", function() {
+    document.execCommand("underline");
+    editor.focus();
+  });
+
+  document.getElementById("btn-heading").addEventListener("click", function() {
+    document.execCommand("formatBlock", false, "<h2>");
+    editor.focus();
+  });
+
+  document.getElementById("btn-list").addEventListener("click", function() {
+    document.execCommand("insertUnorderedList");
+    editor.focus();
+  });
+
+  // Keyboard shortcuts for formatting
+  editor.addEventListener("keydown", function(e) {
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key === "b") { e.preventDefault(); document.execCommand("bold"); }
+      if (e.key === "i") { e.preventDefault(); document.execCommand("italic"); }
+      if (e.key === "u") { e.preventDefault(); document.execCommand("underline"); }
+    }
+  });
+
+  // === COMMENTS ===
+  var commentsPanel = document.getElementById("comments-panel");
+  var commentsList = document.getElementById("comments-list");
+  var commentInput = document.getElementById("comment-input");
+  var addCommentBtn = document.getElementById("add-comment");
+  var selectedText = "";
+
+  // Toggle comments with a keyboard shortcut
+  document.addEventListener("keydown", function(e) {
+    if (e.altKey && e.key === "c") {
+      commentsPanel.classList.toggle("hidden");
+    }
+  });
+
+  editor.addEventListener("mouseup", function() {
+    var selection = window.getSelection();
+    if (selection.toString().trim()) {
+      selectedText = selection.toString();
+    }
+  });
+
+  addCommentBtn.addEventListener("click", function() {
+    if (!selectedText || !commentInput.value.trim()) return;
+    
+    var commentEl = document.createElement("div");
+    commentEl.className = "border rounded p-3";
+    commentEl.innerHTML = '<div class="flex justify-between items-start"><span class="font-medium text-sm"><%= current_user.name %></span><button class="text-red-500 hover:text-red-700 text-sm" onclick="this.closest(\'.border\').remove()">×</button></div><div class="mt-1 text-sm text-gray-600"><span class="bg-yellow-100 px-1 rounded">"' + selectedText.substring(0, 50) + '"</span></div><p class="mt-2 text-sm">' + commentInput.value + '</p>';
+    
+    commentsList.appendChild(commentEl);
+    commentInput.value = "";
+    selectedText = "";
+  });
+
+  // Warn before leaving with unsaved changes
+  window.addEventListener("beforeunload", function(e) {
+    if (isDirty) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+});
+<% end %>

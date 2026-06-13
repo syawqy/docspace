@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>DocSpace - Collaborative Editor</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <%= csrf_meta_tags %>
+  <%= csp_meta_tag %>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/inter-font@3.19.0/css/inter.min.css">
+  <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+  <%= javascript_importmap_tags %>
+    <%= javascript_importmap_tags %>
+</head>
+
+<body class="bg-gray-50 min-h-screen">
+  <nav class="bg-white shadow-sm border-b">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between h-16">
+        <div class="flex items-center">
+          <%= link_to root_path, class: "flex items-center" do %>
+            <svg class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span class="ml-2 text-xl font-bold text-gray-900">DocSpace</span>
+          <% end %>
+        </div>
+        
+        <div class="flex items-center space-x-4">
+          <% if logged_in? %>
+            <span class="text-sm text-gray-600">Hello, <%= current_user.name %></span>
+            <%= link_to "New Document", new_document_path, class: "bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700" %>
+            <%= button_to "Logout", logout_path, method: :delete, class: "text-gray-600 hover:text-gray-900 text-sm" %>
+          <% else %>
+            <%= link_to "Login", login_path, class: "text-gray-600 hover:text-gray-900 text-sm" %>
+            <%= link_to "Sign Up", signup_path, class: "bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700" %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <% if notice %>
+      <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded mb-4">
+        <%= notice %>
+      </div>
+    <% end %>
+    
+    <% if alert %>
+      <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4">
+        <%= alert %>
+      </div>
+    <% end %>
+    
+    <%= yield %>
+  </main>
+</body>
+</html>

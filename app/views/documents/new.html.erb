@@ -1,0 +1,30 @@
+<div class="max-w-4xl mx-auto">
+  <h1 class="text-3xl font-bold text-gray-900 mb-6">New Document</h1>
+  
+  <%= form_with model: @document, local: true, class: "space-y-4" do |f| %>
+    <% if @document.errors.any? %>
+      <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
+        <ul class="list-disc list-inside">
+          <% @document.errors.full_messages.each do |msg| %>
+            <li><%= msg %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+    
+    <div>
+      <%= f.label :title, class: "block text-sm font-medium text-gray-700" %>
+      <%= f.text_field :title, class: "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-lg", placeholder: "Untitled Document", autofocus: true %>
+    </div>
+    
+    <div>
+      <%= f.label :body, class: "block text-sm font-medium text-gray-700" %>
+      <%= f.text_area :body, class: "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono", rows: 20, placeholder: "Start writing..." %>
+    </div>
+    
+    <div class="flex justify-end space-x-3">
+      <%= link_to "Cancel", documents_path, class: "bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-300" %>
+      <%= f.submit "Create Document", class: "bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700 cursor-pointer" %>
+    </div>
+  <% end %>
+</div>

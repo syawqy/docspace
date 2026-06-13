@@ -1,0 +1,152 @@
+<div class="max-w-4xl mx-auto">
+  <div class="bg-white rounded-lg shadow-md p-8">
+    <div class="flex justify-between items-start mb-6">
+      <div>
+        <h1 class="text-3xl font-bold text-gray-900"><%= @document.title %></h1>
+        <p class="text-sm text-gray-500 mt-2">
+          Created by <%= @document.user.name %>
+          <% if @document.last_edited_by %>
+            · Last edited by <%= @document.last_edited_by %>
+          <% end %>
+          · <%= time_ago_in_words(@document.updated_at) %> ago
+        </p>
+      </div>
+      
+      <div class="flex space-x-2">
+        <%= link_to "Edit", edit_document_path(@document), class: "bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700" %>
+        
+        <% if logged_in? && @document.user == current_user %>
+          <button id="share-btn" class="bg-green-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-green-700">
+            Share
+          </button>
+          
+          <div class="relative" x-data="{ open: false }">
+            <button @click="open = !open" class="bg-gray-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-700">
+              Export ▾
+            </button>
+            <div x-show="open" @click.away="open = false" class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10">
+              <%= link_to "Export as PDF", export_pdf_document_path(@document), class: "block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" %>
+              <%= link_to "Export as HTML", export_docx_document_path(@document), class: "block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" %>
+            </div>
+          </div>
+          
+          <%= button_to "Delete", document_path(@document), method: :delete, class: "bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700", data: { confirm: "Are you sure?" } %>
+        <% end %>
+      </div>
+    </div>
+    
+    <!-- Share Modal -->
+    <div id="share-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg p-6 w-full max-w-md">
+        <h2 class="text-xl font-bold mb-4">Share Document</h2>
+        
+        <div class="mb-4">
+          <label class="flex items-center space-x-3">
+            <input type="checkbox" id="share-toggle" class="form-checkbox h-5 w-5 text-blue-600" 
+                   <%= @document.share_enabled? ? "checked" : "" %>>
+            <span>Enable public sharing</span>
+          </label>
+        </div>
+        
+        <div id="share-link-container" class="mb-4 <%= @document.share_enabled? ? '' : 'hidden' %>">
+          <label class="block text-sm font-medium text-gray-700 mb-2">Share Link</label>
+          <div class="flex">
+            <input type="text" id="share-link" value="<%= @document.share_url || '' %>" 
+                   class="flex-1 border rounded-l-md px-3 py-2 text-sm bg-gray-50" readonly>
+            <button id="copy-link" class="bg-blue-600 text-white px-4 py-2 rounded-r-md text-sm hover:bg-blue-700">
+              Copy
+            </button>
+          </div>
+        </div>
+        
+        <div class="flex justify-end">
+          <button id="close-modal" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm hover:bg-gray-300">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div class="prose max-w-none border-t pt-6">
+      <%= simple_format(@document.body) %>
+    </div>
+  </div>
+  
+  <% if @versions&.any? %>
+    <div class="mt-8 bg-white rounded-lg shadow-md p-6">
+      <h2 class="text-xl font-bold text-gray-900 mb-4">Version History</h2>
+      <div class="space-y-3">
+        <% @versions.each_with_index do |version, index| %>
+          <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+            <div>
+              <span class="text-sm font-medium text-gray-700">Version <%= @versions.size - index %></span>
+              <span class="text-sm text-gray-500 ml-2">by <%= version.user.name %></span>
+            </div>
+            <span class="text-sm text-gray-400"><%= time_ago_in_words(version.created_at) %> ago</span>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+  
+  <div class="mt-6">
+    <%= link_to "← Back to Documents", documents_path, class: "text-blue-600 hover:text-blue-700" %>
+  </div>
+</div>
+
+<%= javascript_tag do %>
+  document.addEventListener("DOMContentLoaded", function() {
+    const shareBtn = document.getElementById("share-btn");
+    const shareModal = document.getElementById("share-modal");
+    const closeModal = document.getElementById("close-modal");
+    const shareToggle = document.getElementById("share-toggle");
+    const shareLinkContainer = document.getElementById("share-link-container");
+    const shareLink = document.getElementById("share-link");
+    const copyLink = document.getElementById("copy-link");
+    
+    if (shareBtn) {
+      shareBtn.addEventListener("click", function() {
+        shareModal.classList.remove("hidden");
+      });
+    }
+    
+    closeModal.addEventListener("click", function() {
+      shareModal.classList.add("hidden");
+    });
+    
+    shareToggle.addEventListener("change", function() {
+      fetch("<%= toggle_share_document_path(@document) %>", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.share_enabled) {
+          shareLinkContainer.classList.remove("hidden");
+          shareLink.value = data.share_url;
+        } else {
+          shareLinkContainer.classList.add("hidden");
+        }
+      });
+    });
+    
+    copyLink.addEventListener("click", function() {
+      shareLink.select();
+      document.execCommand("copy");
+      copyLink.textContent = "Copied!";
+      setTimeout(() => {
+        copyLink.textContent = "Copy";
+      }, 2000);
+    });
+    
+    // Close modal when clicking outside
+    shareModal.addEventListener("click", function(e) {
+      if (e.target === shareModal) {
+        shareModal.classList.add("hidden");
+      }
+    });
+  });
+<% end %>
